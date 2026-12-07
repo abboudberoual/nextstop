@@ -118,3 +118,12 @@ input, select { font: 16px var(--f); padding: 10px 12px; border: 1px solid var(-
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 80px); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--r); font-weight: 600; z-index: 9 }
 .katex { font-size: 1.04em } .katex-display { margin: .4em 0; overflow-x: auto; overflow-y: hidden }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+
+/* Chapter list */
+.chapters { display: grid; gap: 8px; padding: 10px 0 16px 16px; border-bottom: 1px solid var(--line) }
+.chap { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center; text-align: left; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); padding: 12px 14px; min-height: 56px }
+.chap > span:first-child { display: grid; gap: 3px }
+.chap .bar { height: 4px; background: var(--grid); border-radius: 2px; overflow: hidden; margin-top: 4px } .chap .bar i { display: block; height: 100% }
+.chap .go { font-weight: 700; color: var(--red) }
+.chap.all { background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 22px 22px }
+.course button[aria-expanded=true] { border-color: var(--red); color: var(--red); background: var(--red-soft) }

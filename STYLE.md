@@ -2,6 +2,9 @@
 
 These come from Abboud's MECH 361 prep brief (`midterm-prep.md` in the MECH project) and apply to every course. Class projects writing to `_claude/nextstop/*.json` should follow them too.
 
+## Required fields
+Every question has `id`, `course`, `chapter`, `topic`, `type`, `question`, `answer` and `explanation` (plus `choices` for MCQ). `chapter` uses the textbook chapter in the form `Ch N · Title`, matching the existing chapters, e.g. `Ch 4 · Laplace transform` or `Ch 16 · Rigid bodies: forces & accelerations`. The app groups chapter practice by this field.
+
 ## Explanations
 1. **Set every equation up in full before isolating anything.** Write the general form, say what each point or term is, give each value with its reason, and cancel with a stated reason ("horizontal, so γz cancels"). Only then isolate and substitute.
 2. **One formula per line.** Use `\n` between lines in the JSON. Define every symbol the first time it appears.

@@ -12,6 +12,7 @@ for (const q of b.questions) {
   if (!q.id) w('missing id'); else if (ids.has(q.id)) w('duplicate id'); else ids.add(q.id);
   if (!courses.has(q.course)) w(`unknown course ${q.course}`);
   if (!q.topic) w('missing topic');
+  if (!q.chapter) w('missing chapter');
   if (!q.question?.trim()) w('missing question');
   if (!q.explanation?.trim()) w('missing explanation');
   if (((q.question || '') + (q.explanation || '')).split('$').length % 2 === 0) w('unbalanced $ math');

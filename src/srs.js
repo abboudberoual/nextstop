@@ -54,7 +54,7 @@ function weightedPick(items, w) {
 
 /**
  * Build a study session.
- * opts: { n, courseIds?, mode: 'mix'|'weak'|'new'|'cram', types? }
+ * opts: { n, courseIds?, chapters?, mode: 'mix'|'weak'|'new'|'cram', types? }
  */
 export function buildSession(bank, progress, courses, opts = {}, now = Date.now()) {
   const n = opts.n || 10;
@@ -64,7 +64,7 @@ export function buildSession(bank, progress, courses, opts = {}, now = Date.now(
     live = [live.slice().sort((a, b) => new Date(a.exam) - new Date(b.exam))[0]];
   }
   const byId = Object.fromEntries(live.map(c => [c.id, c]));
-  let pool = bank.filter(q => byId[q.course] && !q.retired && (!opts.types || opts.types.includes(q.type)));
+  let pool = bank.filter(q => byId[q.course] && !q.retired && (!opts.types || opts.types.includes(q.type)) && (!opts.chapters?.length || opts.chapters.includes(q.chapter)));
   if (!pool.length) return [];
 
   const cw = Object.fromEntries(live.map(c => [c.id, courseWeight(c, now)]));

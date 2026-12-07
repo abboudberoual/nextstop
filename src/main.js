@@ -27,7 +27,7 @@ const tx = v => String(v ?? '').split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g).map(part =
 }).join('');
 const buzz = (ok) => { if (native) (ok === undefined ? Haptics.impact({ style: ImpactStyle.Light }) : Haptics.notification({ type: ok ? NotificationType.Success : NotificationType.Error })).catch(() => {}); };
 
-let BANK = [], COURSES = [], FIGS = {}, view = 'home', sess = null, filter = { courses: [], mode: 'mix' };
+let BANK = [], COURSES = [], FIGS = {}, lastOpts = null, view = 'home', sess = null, filter = { courses: [], mode: 'mix' }, open = null;
 
 // ---------- data ----------
 async function loadBank() {
@@ -54,6 +54,9 @@ async function doSync(quiet = true) {
 }
 
 const course = id => COURSES.find(c => c.id === id);
+const avgMastery = qs => qs.length ? qs.reduce((a, q) => a + mastery(store.progress[q.id]), 0) / qs.length : 0;
+const chapNum = ch => parseFloat((ch.match(/Ch\s*(\d+)/) || [, 999])[1]);
+const chapSort = (a, b) => chapNum(a) - chapNum(b) || a.localeCompare(b);
 const col = c => `var(--${c?.colorName === 'blue' ? 'blue-line' : (c?.colorName || 'ink')})`;
 const lightText = c => c && ['yellow'].includes(c.colorName);
 const allDaily = () => {
@@ -115,31 +118,37 @@ function home() {
     <button class="cta" id="go">Start ${store.settings.sessionSize} questions</button>
     <div class="chips" role="group" aria-label="Mode">${modes.map(([k, l]) => `<button class="chip" data-mode="${k}" aria-pressed="${filter.mode === k}">${l}</button>`).join('')}
       <button class="chip" id="q5">Quick 5</button></div>
-    <h2>Courses</h2>
+    <h2>Practice by chapter</h2>
     <div>${COURSES.map(c => {
       const qs = BANK.filter(q => q.course === c.id && !q.retired);
-      const m = qs.length ? qs.reduce((a, q) => a + mastery(store.progress[q.id]), 0) / qs.length : 0;
-      const seen = qs.filter(q => store.progress[q.id]?.seen).length;
-      const on = filter.courses.includes(c.id), past = daysUntil(c.exam) <= 0;
+      const m = avgMastery(qs), seen = qs.filter(q => store.progress[q.id]?.seen).length;
+      const past = daysUntil(c.exam) <= 0, isOpen = open === c.id;
+      const chapters = [...new Set(qs.map(q => q.chapter || 'Other'))].sort(chapSort);
       return `<div class="course" style="opacity:${past ? .45 : 1}"><span class="dot" style="background:${col(c)}"></span>
         <div><div class="row"><b>${esc(c.code)}</b><span class="mute small">${esc(c.name)}</span></div>
-        <div class="small mute">${seen}/${qs.length} seen · ${Math.round(m * 100)}% mastered · final ${c.finalWeight}%</div>
+        <div class="small mute">${seen}/${qs.length} seen · ${Math.round(m * 100)}% mastered · final ${new Date(c.exam).toLocaleDateString([], { month: 'short', day: 'numeric' })}</div>
         <div class="bar"><i style="width:${m * 100}%;background:${col(c)}"></i></div></div>
-        <button data-course="${esc(c.id)}" aria-pressed="${on}" ${past ? 'disabled' : ''}>${on ? 'Only this ✓' : 'Only this'}</button></div>`;
+        <button data-open="${esc(c.id)}" aria-expanded="${isOpen}">${isOpen ? 'Close' : 'Chapters'}</button></div>
+        ${isOpen ? `<div class="chapters">
+          <button class="chap all" data-course="${esc(c.id)}"><span><b>All chapters, mixed</b><span class="small mute">${qs.length} questions</span></span><span class="go">Start</span></button>
+          ${chapters.map(ch => { const cq = qs.filter(q => (q.chapter || 'Other') === ch); const cm = avgMastery(cq), due = cq.filter(q => (store.progress[q.id]?.due || 0) <= Date.now() && store.progress[q.id]?.seen).length;
+            return `<button class="chap" data-course="${esc(c.id)}" data-chapter="${esc(ch)}"><span><b>${esc(ch)}</b><span class="small mute">${cq.length} questions · ${Math.round(cm * 100)}% mastered${due ? ` · ${due} due` : ''}</span>
+              <span class="bar"><i style="width:${cm * 100}%;background:${col(c)}"></i></span></span><span class="go">Start</span></button>`; }).join('')}
+        </div>` : ''}`;
     }).join('')}</div>
-    <p class="small mute">Questions mix across courses by default, weighted toward the nearest exam and the biggest final weight. Anything you miss comes back within the session, then again over the next days.</p>
+    <p class="small mute">Mixed sessions draw from both courses, weighted toward the nearest exam. Chapter sessions stay inside one chapter but still mix its topics. Anything you miss comes back later in the session, then again over the next days.</p>
   ` + nav();
   $('#go').onclick = () => start({ n: store.settings.sessionSize, mode: filter.mode, courseIds: filter.courses });
   $('#q5').onclick = () => start({ n: 5, mode: 'mix', courseIds: filter.courses });
   app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { filter.mode = b.dataset.mode; render(); });
-  app.querySelectorAll('[data-course]').forEach(b => b.onclick = () => {
-    const id = b.dataset.course; filter.courses = filter.courses.includes(id) ? filter.courses.filter(x => x !== id) : [...filter.courses, id]; render();
-  });
+  app.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { open = open === b.dataset.open ? null : b.dataset.open; render(); });
+  app.querySelectorAll('.chap').forEach(b => b.onclick = () => start({ n: store.settings.sessionSize, mode: filter.mode === 'cram' ? 'mix' : filter.mode, courseIds: [b.dataset.course], chapters: b.dataset.chapter ? [b.dataset.chapter] : [] }));
   bindNav();
 }
 
 // ---------- session ----------
 function start(opts, firstQid) {
+  lastOpts = opts;
   let qs = buildSession(BANK, store.progress, COURSES, opts);
   if (firstQid) { const q = BANK.find(x => x.id === firstQid); if (q) qs = [q, ...qs.filter(x => x.id !== firstQid)].slice(0, opts.n || 10); }
   if (!qs.length) return toast('No questions available for that filter.');
@@ -157,7 +166,7 @@ function question() {
   app.innerHTML = `
     <div class="qtop"><button class="x" id="quit" aria-label="End session">×</button>
       <div class="prog"><i style="width:${sess.i / sess.qs.length * 100}%"></i></div><span class="small mute num">${sess.i + 1}/${sess.qs.length}</span></div>
-    <span class="tag" style="--c:${col(c)}">${esc(c?.code)} · ${esc(q.topic)}</span>
+    <span class="tag" style="--c:${col(c)}">${esc(c?.code)}${q.chapter ? ' · ' + esc(q.chapter.split(' · ')[0]) : ''} · ${esc(q.topic)}</span>
     ${q.figure && FIGS[q.figure] ? `<div class="figq">${FIGS[q.figure]}</div>` : ''}
     <div class="qtext">${tx(q.question)}</div>
     ${body}
@@ -228,9 +237,9 @@ function finish() {
   app.innerHTML = `<h1>${ok}/${r.length} correct</h1><div class="small mute">First tries only.</div><div class="mute">${mins} min · ${store.daily[today()]?.answered || 0} answered today</div>
     <h2>By course</h2>${Object.entries(by).map(([id, v]) => { const c = course(id); return `<div class="topic"><span><b>${esc(c?.code)}</b></span>
       <div class="bar"><i style="width:${v.ok / v.n * 100}%;background:${col(c)}"></i></div><span class="num">${v.ok}/${v.n}</span></div>`; }).join('')}
-    <div class="dock"><div class="in"><button class="ghost" id="home">Home</button><button class="cta" id="again">Another ${store.settings.sessionSize}</button></div></div>`;
+    <div class="dock"><div class="in"><button class="ghost" id="home">Home</button><button class="cta" id="again">${lastOpts?.chapters?.length ? 'Same chapter again' : `Another ${store.settings.sessionSize}`}</button></div></div>`;
   $('#home').onclick = () => { view = 'home'; render(); };
-  $('#again').onclick = () => start({ n: store.settings.sessionSize, mode: filter.mode, courseIds: filter.courses });
+  $('#again').onclick = () => start(lastOpts || { n: store.settings.sessionSize, mode: filter.mode });
   sess = null;
   doSync(); notify.reschedule(BANK, COURSES).catch(() => {});
 }
@@ -244,7 +253,7 @@ function stats() {
     <div class="bars">${days.map(d => { const n = daily[d]?.answered || 0; return `<div class="${n >= goal ? 'goal' : ''}" style="height:${n / max * 100}%" title="${d}: ${n}"></div>`; }).join('')}</div>
     ${COURSES.map(c => {
       const topics = {};
-      for (const q of BANK.filter(q => q.course === c.id && !q.retired)) { (topics[q.topic] ??= []).push(q); }
+      for (const q of BANK.filter(q => q.course === c.id && !q.retired).sort((x, y) => chapSort(x.chapter || 'Other', y.chapter || 'Other'))) { (topics[q.chapter || q.topic] ??= []).push(q); }
       return `<h2 class="row"><span class="dot" style="background:${col(c)};min-height:18px"></span>${esc(c.code)}</h2>` + Object.entries(topics).map(([t, qs]) => {
         const m = qs.reduce((a, q) => a + mastery(store.progress[q.id]), 0) / qs.length;
         return `<div class="topic"><span>${esc(t)}</span><div class="bar"><i style="width:${m * 100}%;background:${col(c)}"></i></div><span class="num small">${Math.round(m * 100)}%</span></div>`;
