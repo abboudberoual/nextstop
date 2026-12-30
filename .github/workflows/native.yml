@@ -53,6 +53,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           working-directory: native
           disable-animations: true
           script: python3 scripts/smoke_test.py NextStopNative.apk

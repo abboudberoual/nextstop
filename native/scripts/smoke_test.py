@@ -68,9 +68,12 @@ def open_app():
     adb("shell", "monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1")
 
 
+# Android's own "isn't responding" messages would cover the app on a slow machine.
+# If our app froze or crashed, its text would be missing and the test would still fail.
+adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
 adb("install", "-r", sys.argv[1])
 open_app()
-wait_for("150 not seen yet")
+wait_for("150 not seen yet", 180)
 shot("home")
 tap(wait_for("Start 10 questions")[2])
 
@@ -94,4 +97,4 @@ shot("result")
 
 adb("shell", "am", "force-stop", APP)
 open_app()
-print("After closing and reopening:", wait_for("140 not seen yet")[0])
+print("After closing and reopening:", wait_for("140 not seen yet", 180)[0])
