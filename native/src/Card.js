@@ -18,7 +18,8 @@ export default function Card({ card, isRetry, onGrade }) {
       <MathText size={19}>{card.question}</MathText>
 
       {options.map(([value, text]) => (
-        <Pressable key={String(value)} disabled={answered} onPress={() => setPicked(value)} accessibilityRole="button"
+        <Pressable key={String(value)} disabled={answered} onPress={() => setPicked(value)}
+          accessibilityRole="button" accessibilityLabel={text.replaceAll('$', '')}
           style={[styles.option, answered && value === card.answer && styles.right, answered && value === picked && !right && styles.wrong]}>
           <MathText>{text}</MathText>
         </Pressable>

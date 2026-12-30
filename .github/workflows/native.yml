@@ -52,6 +52,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          profile: pixel_6
           working-directory: native
           disable-animations: true
           script: python3 scripts/smoke_test.py NextStopNative.apk

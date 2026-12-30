@@ -13,7 +13,7 @@ function Formula({ tex, size }) {
   const px = n => n * scale;
   return (
     // The inner box ends where the text line sits, so formulas line up with the words around them.
-    <View style={{ width: px(width), height: px(height) }} accessible accessibilityLabel={tex}>
+    <View style={{ width: px(width), height: px(height) }}>
       <View style={{ height: px(up) }} />
       <Svg style={StyleSheet.absoluteFill} width={px(width)} height={px(height)} viewBox={`0 ${-up} ${width} ${height}`}>
         {draw.map((d, i) => d.length === 5
@@ -26,7 +26,8 @@ function Formula({ tex, size }) {
 
 export default function MathText({ children, size = 17 }) {
   return children.split('\n').map((line, i) => (
-    <View key={i} style={[styles.row, styles.wrap]}>
+    // The label makes a screen reader say the line as a whole, not word by word.
+    <View key={i} style={[styles.row, styles.wrap]} accessible accessibilityLabel={line.replaceAll('$', '')}>
       {pieces(line).map((piece, j) => (
         <View key={j} style={styles.row}>
           {piece.map((t, k) => t.tex

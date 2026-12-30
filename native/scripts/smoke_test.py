@@ -53,7 +53,8 @@ def tap_below(pattern):
     for _ in range(6):
         if item := find(pattern):
             return tap(item[2])
-        adb("shell", "input", "swipe", "500", "1200", "500", "500", "200")
+        width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size").decode())[-1])
+        adb("shell", "input", "swipe", *map(str, (width // 2, height * 3 // 4, width // 2, height // 4, 300)))
         time.sleep(0.7)
     wait_for(pattern, 1)
 
