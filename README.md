@@ -32,3 +32,6 @@ The sync server is the Supabase project `nextstop` (ca-central-1); `supabase/sch
 ## Claude study page
 The same app is published as a Claude page: https://claude.ai/artifact/QVPV6E4BNkk7ho6Mttokxc
 `VITE_TARGET=claude npm run build` → `dist-claude/index.html` (single file, fonts inlined) + `bank.json`. On claude.ai a page can't reach Supabase directly, so `src/sync-claude.js` syncs through the viewer's Supabase connector (`execute_sql`) and links to the phone account by email. The page declares `mcp: Supabase/execute_sql`.
+
+## React Native version
+`native/` is a smaller second version of the app, built to learn React Native. See its README.
