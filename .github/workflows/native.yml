@@ -1,0 +1,63 @@
+name: React Native app
+
+on:
+  pull_request:
+    paths: [native/**, src/srs.js, public/bank.json, .github/workflows/native.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: native
+
+env:
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: native/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - name: Formula drawings match the question bank
+        run: npm run math && git diff --exit-code assets/math.json
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm, cache-dependency-path: native/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - name: Build the app (arm64 for phones, x86_64 for the emulator)
+        run: |
+          npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../NextStopNative.apk
+      - uses: actions/upload-artifact@v6
+        with: { name: NextStopNative-apk, path: native/NextStopNative.apk, retention-days: 14 }
+      - name: Let the emulator use the machine's processor
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Try it on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          working-directory: native
+          disable-animations: true
+          script: python3 scripts/smoke_test.py NextStopNative.apk
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: screenshots, path: native/screenshots, retention-days: 14, if-no-files-found: ignore }
